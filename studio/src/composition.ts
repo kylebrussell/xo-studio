@@ -39,10 +39,44 @@ export type Composition = {
 /** Source duration: 220.66s. We'll mirror that for v1, then re-arrange. */
 const SOURCE_DUR = 220.66;
 
+/** Intro prototype timings (half-time at 66 BPM, ~3.636s/bar). */
+const INTRO_BAR = 60 / 66 * 4;
+const PIANO_INTRO_DUR = 58.18;
+const VOCAL_SLOW_START = 0;
+const VOCAL_SLOW_DUR = 294.21;
+
 export const composition: Composition = {
   bpm: 132.5,
-  durationSec: SOURCE_DUR,
+  durationSec: Math.max(SOURCE_DUR, VOCAL_SLOW_DUR),
   tracks: [
+    {
+      id: "piano-intro",
+      label: "Piano Intro (synth)",
+      src: "/synth/piano_intro.wav",
+      color: "#e0af68",
+      clips: [{ start: 0, end: PIANO_INTRO_DUR, sourceOffset: 0 }],
+      volumeDb: [
+        { time: 0, value: 0 },
+        { time: PIANO_INTRO_DUR, value: 0 },
+      ],
+    },
+    {
+      id: "vocals-slow",
+      label: "Vocals (½-time)",
+      src: "/synth/vocals_slow.wav",
+      color: "#ff9e64",
+      clips: [
+        {
+          start: VOCAL_SLOW_START,
+          end: VOCAL_SLOW_START + VOCAL_SLOW_DUR,
+          sourceOffset: 0,
+        },
+      ],
+      volumeDb: [
+        { time: 0, value: 0 },
+        { time: SOURCE_DUR, value: 0 },
+      ],
+    },
     {
       id: "vocals",
       label: "Vocals",

@@ -4,7 +4,10 @@ import type { Composition, Track } from "./composition";
 type LoadedTrack = {
   track: Track;
   player: Tone.Player;
-  gain: Tone.Gain;
+  /** Volume automation from composition.volumeDb. */
+  autoGain: Tone.Gain;
+  /** Mute/solo state. Independent of automation so they don't fight. */
+  muteGain: Tone.Gain;
   muted: boolean;
   soloed: boolean;
 };
@@ -22,10 +25,18 @@ export class Engine {
 
   async load() {
     const loaders = this.composition.tracks.map(async (track) => {
-      const gain = new Tone.Gain(1).toDestination();
-      const player = new Tone.Player({ url: track.src }).connect(gain);
+      const muteGain = new Tone.Gain(1).toDestination();
+      const autoGain = new Tone.Gain(1).connect(muteGain);
+      const player = new Tone.Player({ url: track.src }).connect(autoGain);
       await Tone.loaded();
-      this.tracks.set(track.id, { track, player, gain, muted: false, soloed: false });
+      this.tracks.set(track.id, {
+        track,
+        player,
+        autoGain,
+        muteGain,
+        muted: false,
+        soloed: false,
+      });
     });
     await Promise.all(loaders);
   }
@@ -93,7 +104,7 @@ export class Engine {
     const anySoloed = [...this.tracks.values()].some((lt) => lt.soloed);
     for (const lt of this.tracks.values()) {
       const audible = anySoloed ? lt.soloed && !lt.muted : !lt.muted;
-      lt.gain.gain.rampTo(audible ? this.dbToLinear(this.volumeAt(lt.track, this.now())) : 0, 0.02);
+      lt.muteGain.gain.rampTo(audible ? 1 : 0, 0.02);
     }
   }
 
@@ -108,7 +119,7 @@ export class Engine {
   }
 
   private scheduleTrack(lt: LoadedTrack, fromTransport: number, contextStart: number) {
-    const { track, player, gain } = lt;
+    const { track, player, autoGain } = lt;
     for (const clip of track.clips) {
       if (clip.end <= fromTransport) continue;
       const clipStartTransport = Math.max(clip.start, fromTransport);
@@ -118,7 +129,7 @@ export class Engine {
       const when = contextStart + (clipStartTransport - fromTransport);
       player.start(when, sourceFrom, playDur);
     }
-    this.scheduleAutomation(track, gain, fromTransport, contextStart);
+    this.scheduleAutomation(track, autoGain, fromTransport, contextStart);
   }
 
   private scheduleAutomation(
