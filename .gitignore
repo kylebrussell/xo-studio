@@ -1,0 +1,5 @@
+.venv/
+node_modules/
+audio/
+scratch/
+.DS_Store
